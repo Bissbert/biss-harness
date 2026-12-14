@@ -5,6 +5,16 @@ them. The runner (`run.py`) is standard-library Python and runs on the host; eve
 executes (setup script, the harness itself, checks, solutions) runs inside a docker container.
 Harnesses are never started on the host.
 
+```mermaid
+flowchart LR
+    T[task file<br/>evals/tasks/b*/id.toml] --> S[setup container<br/>--network none]
+    S -->|task dir, git commit| H[harness container<br/>-p --json --mode auto]
+    H <-->|internal network only| L[llm:8000 proxy]
+    H -->|answer, state, trace| C[check container<br/>--network none]
+    C --> R{pass · fail · timeout · error · skip}
+    R --> J[results.jsonl<br/>and the table]
+```
+
 ## Requirements
 - The docker image `biss-harness-test` (built from `evals/docker/Dockerfile`), with the harness
   entry points, python3, pytest, ruff and, for the CTF tasks, yara. Tasks whose `requires` commands
@@ -12,7 +22,7 @@ Harnesses are never started on the host.
 - The runner mounts the current `src/` over the image's copy (`/app/src`, read-only), so
   framework changes take effect without rebuilding the image.
 - Harness containers join the `--internal` docker network `biss-internal`: no internet, no LAN,
-  only the model proxy `llm:8000` (a socat container forwarding to oMLX on the host). The runner
+  only the model proxy `llm:8000` (a socat container forwarding to the model server on the host). The runner
   creates both via `evals/docker/run-in-docker.sh --net-only`. Default URL `http://llm:8000/v1`.
   Setup, check and solution containers run with `--network none`.
 - The API key: `BISS_API_KEY` from the shell, else read from `~/.omlx/settings.json`. It is

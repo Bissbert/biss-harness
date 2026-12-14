@@ -14,6 +14,7 @@ import pytest
 from prompt_toolkit.document import Document
 from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
+from rich.console import Console
 
 from biss_harness import agent as agent_mod
 from biss_harness import config as config_mod
@@ -441,6 +442,15 @@ def test_tool_output_is_numbered_for_expand(tmp_path):
     assert len(ui.outputs) == 1 and ui.outputs[0][2].endswith("49")
     ui.assistant_done(Completion(content="```\ncode\n```", completion_tokens=10, seconds=1.0))
     assert ui.last_answer.startswith("```")
+
+
+def test_answer_fits_the_terminal_width():
+    ui = PrintUI("code", "magenta")
+    ui.console = Console(width=40, record=True, force_terminal=False)
+    ui.assistant_done(Completion(content="word " * 30, completion_tokens=10, seconds=1.0))
+    lines = ui.console.export_text().splitlines()
+    assert lines[0].startswith("⏺ word") and lines[1].startswith("  word")
+    assert max(map(len, lines)) <= 40
 
 
 # ------------------------------------------------------------------ launcher

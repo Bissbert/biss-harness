@@ -5,6 +5,17 @@ The agent sees only `name: description` in its system prompt and loads the full 
 `load_skill(name)`. The target is a small local model (a mixture-of-experts with a few billion active parameters, 64k
 context, slow prefill), so playbooks must be SHORT and OPERATIONAL.
 
+```mermaid
+sequenceDiagram
+    participant H as harness
+    participant M as model
+    H->>M: system prompt with the playbook index (name: description)
+    Note over M: a task matches "web-ctf"
+    M->>H: load_skill("web-ctf")
+    H-->>M: the full playbook, at most ~1200 tokens
+    M->>H: tool calls that follow its Method steps
+```
+
 Rules
 - File name = skill name, lowercase-hyphenated (e.g. `web-ctf.md`).
 - Max ~110 lines / ~1200 tokens. No prose essays, no history, no emphasis spam (no ALL CAPS,
@@ -43,7 +54,8 @@ description: One line saying when to use this (shown in the system prompt index)
 - [ ] flag captured and recorded with record(kind="flag") / root cause recorded with evidence
 ```
 
-Installed tools on this Mac: rg, tshark, file, strings, binwalk, exiftool, radare2/r2, gdb,
-lldb, checksec, pwntools (`pwn` + python module), yara, volatility3 (`vol`), jq, nmap, objdump,
-xxd, hashcat, john, sips, python3, openssl, curl, sqlite3, git, uv. NOT installed: ghidra,
-zeek, sigma-cli, fd (mention `uv tool install sigma-cli` / `brew install` as optional).
+Tools a playbook may name: rg, tshark, file, strings, binwalk, exiftool, radare2/r2, gdb, lldb,
+checksec, pwntools (`pwn` + python module), yara, volatility3 (`vol`), jq, nmap, objdump, xxd,
+hashcat, john, python3, openssl, curl, sqlite3, git, uv. Treat heavier ones (ghidra, zeek,
+sigma-cli) as optional: say how to install them (`uv tool install sigma-cli`, `brew install …`)
+and give a fallback. `/doctor` shows which tools a machine has.

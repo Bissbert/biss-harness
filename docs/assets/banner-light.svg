@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 300" width="1280" height="300" role="img" aria-label="biss-harness: terminal agents for local models">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f5f0ff"/><stop offset="1" stop-color="#eaf4ff"/></linearGradient></defs>
+<rect width="1280" height="300" rx="16" fill="url(#bg)"/>
+<rect x="48" y="36" width="556" height="228" rx="12" fill="#ffffff" stroke="#d8cdf5" stroke-width="1.5"/>
+<path d="M48 68 H604" stroke="#d8cdf5" stroke-width="1.5"/>
+<circle cx="70" cy="52" r="5.5" fill="#ff5f57"/>
+<circle cx="88" cy="52" r="5.5" fill="#febc2e"/>
+<circle cx="106" cy="52" r="5.5" fill="#28c840"/>
+<text x="72" y="102" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#57606a">❯</text>
+<text x="94" y="102" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#0969da" font-weight="700">bcode</text>
+<text x="160" y="102" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#57606a">fix the failing test</text>
+<text x="72" y="136" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#57606a">❯</text>
+<text x="94" y="136" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#cf222e" font-weight="700">bctf</text>
+<text x="149" y="136" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#57606a">--flag &#x27;HTB{...}&#x27; --scope 10.10.11.5</text>
+<text x="72" y="170" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#57606a">❯</text>
+<text x="94" y="170" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#1a7f37" font-weight="700">bsoc</text>
+<text x="149" y="170" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#57606a">hunt for the source in Splunk</text>
+<text x="72" y="204" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#57606a">❯</text>
+<text x="94" y="204" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#8250df" font-weight="700">bforge</text>
+<text x="171" y="204" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#57606a">build a harness for X</text>
+<text x="72" y="238" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#57606a">❯</text>
+<rect x="94" y="222" width="11" height="21" fill="#8250df" opacity="0.85"/>
+<text x="652" y="132" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="76" fill="#1f2328" font-weight="700">biss-harness</text>
+<text x="656" y="184" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" fill="#1f2328">Terminal agents for local models</text>
+<text x="656" y="232" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" fill="#8250df">code · ctf · soc · forge</text>
+</svg>

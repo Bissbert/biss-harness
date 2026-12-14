@@ -37,6 +37,8 @@ While the model works:
 
 ## Status bar
 
+<p><img alt="The status bar: harness, effort, permission mode, sandbox, context use, tokens per second, working directory and git branch" src="assets/statusbar.svg" width="100%"></p>
+
 harness · effort · mode (`⇧⇥` to change) · sandbox · context use bar · tokens/s · cwd and git
 branch · `server down` when the model server stops answering (polled every 20 s while you type,
 never during a turn).
@@ -103,6 +105,11 @@ pre-approve anything. `/approvals` lists and removes them.
 
 `~/.config/biss-harness/settings.toml`, then `settings-<harness>.toml`, then
 `<project>/.biss/settings.toml` (which may only set display keys).
+
+```mermaid
+flowchart LR
+    U[settings.toml<br/>every harness] --> H[settings-code.toml<br/>one harness] --> P[".biss/settings.toml<br/>this project, display keys only"] --> E([what the session uses])
+```
 
 ```toml
 theme = "bissbert"            # default | bissbert | bissbert-light | mono

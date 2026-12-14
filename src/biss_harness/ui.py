@@ -26,6 +26,7 @@ from rich.live import Live
 from rich.markdown import Markdown
 from rich.panel import Panel
 from rich.syntax import Syntax
+from rich.table import Table
 from rich.text import Text
 
 from . import config as _config
@@ -278,8 +279,12 @@ class TerminalUI:
                 self.console.print(Text(f"✻ thought for {_secs_for(comp)}", style="dim"))
         if comp.content.strip():
             self.last_answer = comp.content.strip()
-            self.console.print(Text("⏺ ", style="bold white"), end="")
-            self.console.print(Markdown(comp.content.strip()))
+            # the marker gets its own column so the answer wraps inside the terminal width
+            grid = Table.grid()
+            grid.add_column(width=2, no_wrap=True)
+            grid.add_column(ratio=1)
+            grid.add_row(Text("⏺ ", style="bold white"), Markdown(comp.content.strip()))
+            self.console.print(grid)
         if comp.completion_tokens and comp.seconds:
             self.last_tok_s = comp.tok_per_s
         stats = f"{comp.completion_tokens} tok · {comp.tok_per_s:.0f} tok/s"

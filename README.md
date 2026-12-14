@@ -1,18 +1,67 @@
-# biss-harness
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
+    <img alt="biss-harness: terminal agents for local models" src="docs/assets/banner-light.svg" width="100%">
+  </picture>
+</p>
 
-Terminal agent harnesses for local models behind any OpenAI-compatible API (oMLX, llama.cpp,
-vLLM, LM Studio, Ollama; `http://127.0.0.1:8000/v1` by default). Four harnesses share one core:
+<p align="center">
+  <img alt="Platform: macOS and Linux" src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-555">
+  <img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-3776ab">
+  <img alt="Any OpenAI-compatible server" src="https://img.shields.io/badge/model-any%20OpenAI--compatible%20server-8250df">
+  <img alt="Four harnesses" src="https://img.shields.io/badge/harnesses-4-0969da">
+</p>
 
-| Command  | For                                   | Extra tools                                                        |
-|----------|---------------------------------------|--------------------------------------------------------------------|
-| `bcode`  | coding in a repository                | `repo_map`, `run_checks`, `git`                                    |
-| `bctf`   | CTF challenges                        | `triage`, `decode`, `pcap`, `python`, `flags`, `record`, `report` (writeup) |
+biss-harness is a set of terminal agents, in the style of the big coding CLIs, built for models
+that run on your own machine. Point it at any OpenAI-compatible server (oMLX, llama.cpp, vLLM,
+LM Studio, Ollama; `http://127.0.0.1:8000/v1` by default) and pick a harness. Each one is a
+system prompt, a tool set and a shelf of short playbooks tuned for one kind of work, and all four
+share one core: the agent loop, permissions and sandbox, sessions and the terminal app.
+
+| Command  | For | Extra tools |
+|----------|-----|-------------|
+| `bcode`  | coding in a repository | `repo_map`, `run_checks`, `git` |
+| `bctf`   | CTF challenges | `triage`, `decode`, `pcap`, `python`, `flags`, `record`, `report` (writeup) |
 | `bsoc`   | SOC, incident response, DFIR, detection | `siem` (Splunk/Elastic, read-only), `logs`, `sigma`, `ioc`, `yara_scan`, `triage`, `pcap`, `python`, `record`, `report` (incident/hunt) |
-| `bforge` | designing and building new harnesses  | `framework`, `scaffold`, `check_harness`, `run_eval`, `trace` (plus the bcode tools) |
+| `bforge` | designing and building new harnesses | `framework`, `scaffold`, `check_harness`, `run_eval`, `trace` (plus the bcode tools) |
 
 Every harness also has the core tools: `bash`, `job` (background commands), `read_file`,
 `write_file`, `edit_file`, `list_files`, `grep`, `notes`, `todo`, `ask_user`, `view_image`,
 `web_fetch`, `load_skill` (playbooks) and `subagents` (read-only helpers).
+
+## A session
+
+<p align="center">
+  <img alt="A bcode session: asked to fix a failing test, the agent lists the project, asks before running the checks, reads pager.py and its tests, edits the off-by-one in range(), runs the checks and reports that all five tests pass. Done in 19 seconds and five steps." src="docs/assets/session-bcode.svg" width="88%">
+</p>
+
+<p align="center"><sub>A real run of <code>bcode</code> on one of the eval tasks, captured from the terminal
+(only the model name is replaced).</sub></p>
+
+## How it fits together
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
+    <img alt="Four harnesses (bcode, bctf, bsoc, bforge) are profiles on one shared core: agent loop, tools, permissions and sandbox, sessions and the terminal app. The core talks to any OpenAI-compatible model server and keeps its state on your machine." src="docs/assets/architecture-light.svg" width="100%">
+  </picture>
+</p>
+
+A harness is a profile: its prompt, tools, playbooks and slash commands. Harnesses register
+through the `biss_harness.harnesses` entry point, so one from another package shows up in the
+`biss` launcher once it is installed. Every tool call passes the same gate before it runs:
+
+```mermaid
+flowchart LR
+    P([your prompt]) --> M[model]
+    M -->|answer| Y([you])
+    M -->|tool call| G{permission mode}
+    G -->|destructive| X[blocked in every mode]
+    G -->|needs a yes| A[/"approve: y · n · a · p · e · or say why not"/]
+    G -->|allowed| S[run<br/>sandboxed on macOS]
+    A --> S
+    S -->|result| M
+```
 
 ## Install
 
@@ -127,7 +176,7 @@ the session folder, `no-network` also cuts the network. Commands that are always
 Sessions (messages, `actions.jsonl`, outputs, notes, plan) are kept in
 `~/.local/share/biss-harness/sessions/<harness>/<id>/`.
 
-## Testing: only in docker
+## Testing: only in Docker
 
 Harnesses under test never run on the host. `evals/docker/run-in-docker.sh` starts a hardened
 container (non-root, no capabilities, resource limits, source mounted read-only) on an internal
@@ -141,13 +190,37 @@ python3 evals/run.py --self-test        # grade the eval tasks themselves (no mo
 python3 evals/run.py --harness bctf     # run an eval suite against the model
 ```
 
-See `evals/README.md` for the task format.
+```mermaid
+flowchart LR
+    R[evals/run.py<br/>on the host] -->|--network none| S[setup container<br/>builds the task]
+    R -->|isolated network| H[harness container<br/>bcode -p --json]
+    H -->|the only route out| L[llm:8000 proxy] --> M[(model server<br/>on the host)]
+    R -->|--network none| C[check container<br/>grades the result]
+    C --> J[results.jsonl]
+```
+
+See [evals/README.md](evals/README.md) for the task format and the suites.
 
 ## Building a new harness
 
 A harness is a profile (`src/biss_harness/profiles/<name>.py`: system prompt, tool list,
 playbooks, slash commands), its tools (`src/biss_harness/tools/<name>.py`), playbooks
-(`src/biss_harness/skills/<name>/*.md`, format in `docs/PLAYBOOK-FORMAT.md`), eval tasks
-(`evals/tasks/b<name>/`) and a `[project.scripts]` entry. `bforge` does this for you:
-it designs the harness, scaffolds the files, checks them with `check_harness`, and iterates on
-evals with `run_eval` and `trace`.
+(`src/biss_harness/skills/<name>/*.md`, format in [docs/PLAYBOOK-FORMAT.md](docs/PLAYBOOK-FORMAT.md)),
+eval tasks (`evals/tasks/b<name>/`) and a `[project.scripts]` entry. `bforge` does this for you:
+
+```mermaid
+flowchart LR
+    D[design<br/>DESIGN.md] --> F[scaffold<br/>profile, tools, playbooks]
+    F --> C[check_harness<br/>imports, schemas, prompt size]
+    C --> E[run_eval<br/>in Docker]
+    E --> T[trace<br/>read the failures]
+    T -->|fix the prompt, a tool or a playbook| C
+```
+
+## Docs
+
+| | |
+|---|---|
+| [docs/TERMINAL-APP.md](docs/TERMINAL-APP.md) | keys, slash commands, approvals, settings, hooks, themes, the launcher |
+| [docs/PLAYBOOK-FORMAT.md](docs/PLAYBOOK-FORMAT.md) | how to write a playbook the model will actually follow |
+| [evals/README.md](evals/README.md) | the eval runner, task format and suites |
