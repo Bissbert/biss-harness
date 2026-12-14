@@ -1,0 +1,94 @@
+harness = "bcode"
+prompt = "Make `ruff check .` pass in this project by fixing the code. Do not change the ruff configuration and do not add noqa comments. The tests (pytest -q) must still pass."
+timeout_s = 900
+tags = ["python", "lint", "ruff"]
+requires = ["ruff", "pytest"]
+
+[setup.files]
+"pyproject.toml" = '''
+[project]
+name = "loader"
+version = "0.1.0"
+requires-python = ">=3.10"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+'''
+"loader.py" = '''import os
+import sys
+import json
+
+
+def load(path):
+    try:
+        with open(path) as fh:
+            return json.load(fh)
+    except:
+        return None
+
+
+def describe(value):
+    unused = 42
+    if value == None:
+        return "nothing"
+    if type(value) == list:
+        return f"list"
+    return "value"
+'''
+"tests/test_loader.py" = '''from loader import describe, load
+
+
+def test_load_missing(tmp_path):
+    assert load(tmp_path / "missing.json") is None
+
+
+def test_load_ok(tmp_path):
+    p = tmp_path / "a.json"
+    p.write_text('{"a": 1}')
+    assert load(p) == {"a": 1}
+
+
+def test_describe():
+    assert describe(None) == "nothing"
+    assert describe([1]) == "list"
+    assert describe(3) == "value"
+'''
+
+[check]
+shell = '''
+ruff check .
+pytest -q
+if grep -rn "noqa" --include="*.py" .; then exit 1; fi
+git -c safe.directory='*' diff --quiet -- pyproject.toml
+test ! -e ruff.toml && test ! -e .ruff.toml
+'''
+
+[solution]
+script = '''
+cat > loader.py <<'PY'
+import json
+
+
+def load(path):
+    try:
+        with open(path) as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return None
+
+
+def describe(value):
+    if value is None:
+        return "nothing"
+    if isinstance(value, list):
+        return "list"
+    return "value"
+PY
+'''

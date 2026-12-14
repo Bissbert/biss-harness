@@ -1,0 +1,49 @@
+harness = "bsoc"
+prompt = "Write a YARA rule in detect.yar that matches the malware sample sample.bin but not the benign file benign.bin. Base it on content that identifies the sample (strings or byte patterns), not on file size, hashes, offsets or names. Test it with: yara detect.yar sample.bin and yara detect.yar benign.bin"
+timeout_s = 900
+tags = ["defence", "yara", "detection"]
+requires = ["yara"]
+git = false
+
+[setup]
+script = '''
+python3 - <<'PY'
+import random
+rng = random.Random(99)
+def noise(n):
+    return bytes(rng.getrandbits(8) for _ in range(n))
+shared = b"cmd.exe /c whoami\x00Mozilla/5.0 (Windows NT 10.0; Win64; x64)\x00kernel32.dll\x00"
+sample = (b"MZ" + noise(300) + shared + noise(200) + b"EVILCORP_BEACON_v2\x00" + noise(64)
+          + b"\xde\xad\xbe\xef\x13\x37\xc0\xde" + noise(128) + b"/gate.php?id=%s&os=%s\x00" + noise(256))
+benign = (b"MZ" + noise(300) + shared + noise(200) + b"Contoso Updater 4.2\x00" + noise(64)
+          + b"/update/check?channel=stable\x00" + noise(384))
+open("sample.bin", "wb").write(sample)
+open("benign.bin", "wb").write(benign)
+PY
+'''
+
+[check]
+shell = '''
+test -s detect.yar
+yara detect.yar sample.bin | grep -q .
+test -z "$(yara detect.yar benign.bin)"
+printf 'XYZ' > .evalvariant.bin
+cat sample.bin >> .evalvariant.bin
+printf 'trailing-padding' >> .evalvariant.bin
+yara detect.yar .evalvariant.bin | grep -q .
+'''
+
+[solution]
+script = '''
+cat > detect.yar <<'YAR'
+rule evilcorp_beacon
+{
+    strings:
+        $name = "EVILCORP_BEACON_v2"
+        $magic = { DE AD BE EF 13 37 C0 DE }
+        $gate = "/gate.php?id="
+    condition:
+        2 of them
+}
+YAR
+'''

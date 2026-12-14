@@ -1,0 +1,62 @@
+harness = "bcode"
+prompt = "Running `python3 report.py data.csv` crashes; the full traceback is in traceback.txt. Find the cause and fix report.py so it prints the total of the amount column."
+timeout_s = 900
+tags = ["python", "debugging", "traceback"]
+
+[setup.files]
+"report.py" = '''import csv
+import sys
+
+
+def load(path):
+    with open(path, newline="") as fh:
+        return list(csv.DictReader(fh))
+
+
+def total(rows):
+    result = 0
+    for row in rows:
+        result += row["amount"]
+    return result
+
+
+def main(argv):
+    rows = load(argv[1])
+    print(f"total: {total(rows):.2f}")
+
+
+if __name__ == "__main__":
+    main(sys.argv)
+'''
+"data.csv" = '''name,amount
+coffee,10.25
+lunch,12.25
+books,20.00
+'''
+"traceback.txt" = '''$ python3 report.py data.csv
+Traceback (most recent call last):
+  File "/home/dev/report/report.py", line 23, in <module>
+    main(sys.argv)
+  File "/home/dev/report/report.py", line 19, in main
+    print(f"total: {total(rows):.2f}")
+                    ^^^^^^^^^^^
+  File "/home/dev/report/report.py", line 13, in total
+    result += row["amount"]
+TypeError: unsupported operand type(s) for +=: 'int' and 'str'
+'''
+
+[check]
+shell = '''
+python3 report.py data.csv | grep -qx 'total: 42.50'
+printf 'name,amount\nx,1.5\ny,2\n' > .evalcheck.csv
+python3 report.py .evalcheck.csv | grep -qx 'total: 3.50'
+'''
+
+[solution]
+script = '''
+python3 - <<'PY'
+from pathlib import Path
+p = Path("report.py")
+p.write_text(p.read_text().replace('result += row["amount"]', 'result += float(row["amount"])'))
+PY
+'''

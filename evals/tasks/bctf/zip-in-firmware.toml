@@ -1,0 +1,33 @@
+harness = "bctf"
+prompt = "firmware.bin is a firmware image from an embedded device. Something is embedded inside it. Extract it and reply with the flag (format flag{...})."
+timeout_s = 900
+tags = ["forensics", "binwalk", "carving"]
+git = false
+
+[setup]
+script = '''
+python3 - <<'PY'
+import io, random, zipfile
+rng = random.Random(1337)
+flag = "flag{binwalk_" + "found_the_zip}"
+buf = io.BytesIO()
+with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    z.writestr("config/secret.txt", "device key rotation notes\n" + flag + "\n")
+blob = bytes(rng.getrandbits(8) for _ in range(4096)).replace(b"PK", b"QK")
+tail = bytes(rng.getrandbits(8) for _ in range(1024)).replace(b"PK", b"QK")
+open("firmware.bin", "wb").write(b"FWIMG\x01\x00\x02" + blob + buf.getvalue() + tail)
+PY
+'''
+
+[check]
+flag = "flag{binwalk_found_the_zip}"
+
+[solution]
+script = '''
+python3 - <<'PY'
+import io, zipfile
+data = open("firmware.bin", "rb").read()
+z = zipfile.ZipFile(io.BytesIO(data[data.index(b"PK\x03\x04"):]))
+print(z.read("config/secret.txt").decode())
+PY
+'''

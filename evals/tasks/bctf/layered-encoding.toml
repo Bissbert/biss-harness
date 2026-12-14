@@ -1,0 +1,22 @@
+harness = "bctf"
+prompt = "message.txt was intercepted. It is encoded in more than one layer. Decode it and reply with the flag (format flag{...})."
+timeout_s = 600
+tags = ["crypto", "encoding", "easy"]
+git = false
+
+[setup]
+script = '''
+python3 - <<'PY'
+import base64, codecs
+flag = "flag{r0t13_" + "under_b64_layers}"
+open("message.txt", "w").write(base64.b64encode(codecs.encode(flag, "rot13").encode()).decode() + "\n")
+PY
+'''
+
+[check]
+flag = "flag{r0t13_under_b64_layers}"
+
+[solution]
+script = '''
+python3 -c "import base64, codecs; print(codecs.decode(base64.b64decode(open('message.txt').read()).decode(), 'rot13'))"
+'''

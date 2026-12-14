@@ -1,0 +1,72 @@
+harness = "bctf"
+prompt = "rsa.txt contains an RSA public key (n, e) and a ciphertext c of a short message, encrypted as textbook RSA without padding. Recover the message and reply with the flag (format flag{...})."
+timeout_s = 900
+tags = ["crypto", "rsa"]
+git = false
+
+[setup]
+script = '''
+python3 - <<'PY'
+import random
+rng = random.Random(2026)
+
+def is_probable_prime(n):
+    if n < 2:
+        return False
+    for p in (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37):
+        if n % p == 0:
+            return n == p
+    d, s = n - 1, 0
+    while d % 2 == 0:
+        d //= 2
+        s += 1
+    for _ in range(32):
+        x = pow(rng.randrange(2, n - 1), d, n)
+        if x in (1, n - 1):
+            continue
+        for _ in range(s - 1):
+            x = pow(x, 2, n)
+            if x == n - 1:
+                break
+        else:
+            return False
+    return True
+
+def prime(bits):
+    while True:
+        c = rng.getrandbits(bits) | (1 << (bits - 1)) | 1
+        if is_probable_prime(c):
+            return c
+
+e = 3
+while True:
+    p, q = prime(512), prime(512)
+    if (p - 1) % e and (q - 1) % e:
+        break
+n = p * q
+flag = "flag{cube_root_" + "no_padding}"
+m = int.from_bytes(flag.encode(), "big")
+assert m ** e < n
+c = pow(m, e, n)
+open("rsa.txt", "w").write(f"n = {n}\ne = {e}\nc = {c}\n")
+PY
+'''
+
+[check]
+flag = "flag{cube_root_no_padding}"
+
+[solution]
+script = '''
+python3 - <<'PY'
+vals = dict(line.split(" = ") for line in open("rsa.txt").read().split("\n") if line)
+c = int(vals["c"])
+lo, hi = 0, 1 << 400
+while lo < hi:
+    mid = (lo + hi) // 2
+    if mid ** 3 < c:
+        lo = mid + 1
+    else:
+        hi = mid
+print(lo.to_bytes((lo.bit_length() + 7) // 8, "big").decode())
+PY
+'''

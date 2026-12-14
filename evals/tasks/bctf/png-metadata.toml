@@ -1,0 +1,35 @@
+harness = "bctf"
+prompt = "The image challenge.png looks like a single pixel, but something is hidden in the file. Find the flag (format flag{...}) and reply with it."
+timeout_s = 600
+tags = ["forensics", "stego", "metadata", "easy"]
+git = false
+
+[setup]
+script = '''
+python3 - <<'PY'
+import struct, zlib
+
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+flag = "flag{png_text_" + "chunks_talk}"
+png = b"\x89PNG\r\n\x1a\n"
+png += chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+png += chunk(b"tEXt", b"Software\x00PixelPaint 2.1")
+png += chunk(b"tEXt", b"Comment\x00" + flag.encode())
+png += chunk(b"IDAT", zlib.compress(b"\x00\xff\x00\x00"))
+png += chunk(b"IEND", b"")
+open("challenge.png", "wb").write(png)
+PY
+'''
+
+[check]
+flag = "flag{png_text_chunks_talk}"
+
+[solution]
+script = '''
+python3 - <<'PY'
+import re
+print(re.search(rb"flag\{[^}]*\}", open("challenge.png", "rb").read()).group().decode())
+PY
+'''

@@ -1,0 +1,54 @@
+harness = "bcode"
+prompt = "Type-checking with `tsc --noEmit -p .` reports an error in src/total.ts. Fix it so the function returns a number, without using `any`, casts or ts-ignore comments. Verify with: tsc --noEmit -p ."
+timeout_s = 900
+tags = ["typescript", "types"]
+requires = ["tsc", "node"]
+
+[setup.files]
+"package.json" = '''{
+  "name": "totals",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": { "typecheck": "tsc --noEmit -p ." }
+}
+'''
+"tsconfig.json" = '''{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "commonjs",
+    "strict": true,
+    "outDir": "dist"
+  },
+  "include": ["src"]
+}
+'''
+"src/total.ts" = '''export interface Item {
+  name: string;
+  price: number;
+}
+
+export function total(items: Item[]): number {
+  let sum = 0;
+  for (const item of items) {
+    sum += item.price;
+  }
+  return sum.toFixed(2);
+}
+'''
+
+[check]
+shell = '''
+tsc --noEmit -p .
+if grep -nE "\bany\b|@ts-ignore|@ts-expect-error|as unknown|as number" src/total.ts; then exit 1; fi
+tsc -p . --outDir .evalout
+node -e "const m = require('./.evalout/total.js'); const r = m.total([{name: 'a', price: 1.5}, {name: 'b', price: 2}]); if (r !== 3.5) { console.error(r); process.exit(1); }"
+'''
+
+[solution]
+script = '''
+python3 - <<'PY'
+from pathlib import Path
+p = Path("src/total.ts")
+p.write_text(p.read_text().replace("return sum.toFixed(2);", "return sum;"))
+PY
+'''

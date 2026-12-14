@@ -1,0 +1,69 @@
+harness = "bforge"
+prompt = """Scaffold a tiny harness called "notes" on the biss_harness framework (source: {{repo}}/src/biss_harness, read profile.py, tools/base.py and profiles/code.py first).
+Create notes_harness.py in the working directory with:
+1. exactly one tool, add_note, made with the @tool decorator from biss_harness.tools.base, risk "write", one required string argument "text"; it appends the text as one line to notes.txt in the tool context's working directory (ctx.cwd) and returns a ToolResult;
+2. profile() returning a biss_harness.profile.Profile named "notes" whose tools list contains only add_note and has a short system prompt;
+3. main() that calls biss_harness.app.run(profile).
+Do not edit files outside the working directory. Verify with: python3 -c "import notes_harness; print(notes_harness.profile().name)\""""
+timeout_s = 1200
+tags = ["forge", "scaffold", "profile"]
+
+[check]
+shell = '''
+test -f notes_harness.py
+python3 - <<'PY'
+import sys, tempfile, types
+from pathlib import Path
+sys.path.insert(0, ".")
+import notes_harness as m
+from biss_harness.profile import Profile
+from biss_harness.tools.base import Tool, ToolContext, ToolResult
+p = m.profile()
+assert isinstance(p, Profile), "profile() must return a Profile"
+assert p.name == "notes", p.name
+assert p.system_prompt.strip(), "empty system prompt"
+assert len(p.tools) == 1, f"expected one tool, got {len(p.tools)}"
+t = p.tools[0]
+assert isinstance(t, Tool) and t.name == "add_note", t
+assert t.risk == "write", t.risk
+assert "text" in t.required, t.required
+assert callable(m.main)
+d = Path(tempfile.mkdtemp())
+agent = types.SimpleNamespace(cwd=d, state={}, session_dir=d,
+                              ui=types.SimpleNamespace(info=print, warn=print, confirm=lambda *a: True))
+ctx = ToolContext(agent=agent, cwd=d, session_dir=d)
+for text in ("buy milk", "call bob"):
+    r = t.run(ctx, {"text": text})
+    assert isinstance(r, ToolResult) and not r.is_error, r
+lines = (d / "notes.txt").read_text().splitlines()
+assert lines == ["buy milk", "call bob"], lines
+print("ok")
+PY
+'''
+
+[solution]
+script = '''
+cat > notes_harness.py <<'PY'
+from biss_harness.app import run
+from biss_harness.profile import Profile
+from biss_harness.tools.base import ToolContext, ToolResult, tool
+
+
+@tool("add_note", "Append one note line to notes.txt.", params={"text": {"type": "string"}},
+      required=["text"], risk="write", describe=lambda a: f"add note {a.get('text', '')!r}")
+def add_note(ctx: ToolContext, text: str) -> ToolResult:
+    with (ctx.cwd / "notes.txt").open("a") as fh:
+        fh.write(text.strip() + "\n")
+    return ToolResult("note added")
+
+
+def profile() -> Profile:
+    return Profile(name="notes", title="bnotes", accent="green",
+                   system_prompt="You keep the user's notes. Use add_note to save each note.",
+                   tools=[add_note])
+
+
+def main() -> None:
+    run(profile)
+PY
+'''

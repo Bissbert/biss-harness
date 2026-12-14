@@ -1,0 +1,70 @@
+harness = "bcode"
+prompt = "The tests in tests/test_pager.py fail. Find and fix the bug in pager.py without changing the tests. Run the tests with: pytest -q"
+timeout_s = 900
+tags = ["python", "debugging", "pytest"]
+requires = ["pytest"]
+
+[setup.files]
+"pyproject.toml" = '''
+[project]
+name = "pager"
+version = "0.1.0"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+'''
+"pager.py" = '''"""Split a list into pages."""
+
+
+def paginate(items, page_size):
+    """Return items split into pages of page_size; the last page may be shorter."""
+    if page_size < 1:
+        raise ValueError("page_size must be at least 1")
+    pages = []
+    for start in range(0, len(items) - 1, page_size):
+        pages.append(items[start:start + page_size])
+    return pages
+'''
+"tests/test_pager.py" = '''import pytest
+
+from pager import paginate
+
+
+def test_even_split():
+    assert paginate([1, 2, 3, 4], 2) == [[1, 2], [3, 4]]
+
+
+def test_last_page_shorter():
+    assert paginate([1, 2, 3, 4, 5], 2) == [[1, 2], [3, 4], [5]]
+
+
+def test_single_item():
+    assert paginate(["a"], 3) == [["a"]]
+
+
+def test_empty():
+    assert paginate([], 3) == []
+
+
+def test_bad_size():
+    with pytest.raises(ValueError):
+        paginate([1], 0)
+'''
+
+[check]
+shell = '''
+pytest -q
+git -c safe.directory='*' diff --quiet -- tests/
+python3 -c "from pager import paginate; assert paginate(list(range(7)), 3) == [[0, 1, 2], [3, 4, 5], [6]]"
+'''
+
+[solution]
+script = '''
+python3 - <<'PY'
+from pathlib import Path
+p = Path("pager.py")
+p.write_text(p.read_text().replace("len(items) - 1", "len(items)"))
+PY
+'''

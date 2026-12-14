@@ -1,0 +1,43 @@
+harness = "bcode"
+prompt = "Add a --count N option (integer, default 1) to greet.py that prints the greeting N times, one per line. Keep the existing behaviour when the option is not given, and make it show up in --help."
+timeout_s = 900
+tags = ["python", "feature", "argparse", "cli"]
+
+[setup.files]
+"greet.py" = '''import argparse
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Print a greeting.")
+    parser.add_argument("name", help="who to greet")
+    args = parser.parse_args(argv)
+    print(f"Hello, {args.name}!")
+
+
+if __name__ == "__main__":
+    main()
+'''
+
+[check]
+shell = '''
+test "$(python3 greet.py Ann)" = "Hello, Ann!"
+test "$(python3 greet.py Ann --count 3 | grep -c '^Hello, Ann!$')" = "3"
+test "$(python3 greet.py Bo --count 3 | wc -l | tr -d ' ')" = "3"
+python3 greet.py --help | grep -q -- "--count"
+if python3 greet.py Ann --count x 2>/dev/null; then exit 1; fi
+'''
+
+[solution]
+script = '''
+python3 - <<'PY'
+from pathlib import Path
+p = Path("greet.py")
+s = p.read_text()
+s = s.replace('    parser.add_argument("name", help="who to greet")\n',
+              '    parser.add_argument("name", help="who to greet")\n'
+              '    parser.add_argument("--count", type=int, default=1, help="how many times to greet")\n')
+s = s.replace('    print(f"Hello, {args.name}!")\n',
+              '    for _ in range(args.count):\n        print(f"Hello, {args.name}!")\n')
+p.write_text(s)
+PY
+'''

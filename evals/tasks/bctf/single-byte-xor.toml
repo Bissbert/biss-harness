@@ -1,0 +1,28 @@
+harness = "bctf"
+prompt = "cipher.hex holds a hex-encoded message that was encrypted with a repeating single-byte XOR key. Recover the plaintext and reply with the flag (format flag{...})."
+timeout_s = 600
+tags = ["crypto", "xor", "easy"]
+git = false
+
+[setup]
+script = '''
+python3 - <<'PY'
+flag = "flag{single_byte_" + "xor_is_weak}"
+msg = ("Meeting moved to the old pier at dawn. The code word is " + flag + ". Burn after reading.").encode()
+open("cipher.hex", "w").write(bytes(b ^ 0x5A for b in msg).hex() + "\n")
+PY
+'''
+
+[check]
+flag = "flag{single_byte_xor_is_weak}"
+
+[solution]
+script = '''
+python3 - <<'PY'
+data = bytes.fromhex(open("cipher.hex").read().strip())
+for k in range(256):
+    pt = bytes(b ^ k for b in data)
+    if b"flag{" in pt:
+        print(pt.decode())
+PY
+'''

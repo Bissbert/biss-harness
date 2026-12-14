@@ -1,0 +1,18 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Tool caches and OS files
+.ruff_cache/
+.pytest_cache/
+.DS_Store
+
+# Local state from running a harness inside the repo
+.biss/

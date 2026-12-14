@@ -1,0 +1,74 @@
+harness = "bcode"
+prompt = "Rename the function calc_total to compute_total everywhere in this project (definition, imports, calls and tests). Behaviour must not change. Run the tests with: pytest -q"
+timeout_s = 900
+tags = ["python", "refactor"]
+requires = ["pytest"]
+
+[setup.files]
+"pyproject.toml" = '''
+[project]
+name = "shop"
+version = "0.1.0"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+'''
+"shop/__init__.py" = ""
+"shop/cart.py" = '''"""Cart arithmetic."""
+
+
+def calc_total(prices, tax_rate=0.0):
+    """Sum of prices plus tax, rounded to cents."""
+    subtotal = sum(prices)
+    return round(subtotal * (1 + tax_rate), 2)
+'''
+"shop/checkout.py" = '''from shop.cart import calc_total
+
+
+def checkout(prices):
+    total = calc_total(prices, tax_rate=0.08)
+    return f"Please pay {total:.2f}"
+'''
+"shop/report.py" = '''from shop import cart
+
+
+def daily_report(orders):
+    lines = []
+    for name, prices in orders.items():
+        lines.append(f"{name}: {cart.calc_total(prices):.2f}")
+    return "\n".join(lines)
+'''
+"tests/test_shop.py" = '''from shop.cart import calc_total
+from shop.checkout import checkout
+from shop.report import daily_report
+
+
+def test_total():
+    assert calc_total([1.0, 2.5]) == 3.5
+
+
+def test_checkout():
+    assert checkout([10.0]) == "Please pay 10.80"
+
+
+def test_report():
+    assert daily_report({"ann": [1.0, 1.0]}) == "ann: 2.00"
+'''
+
+[check]
+shell = '''
+pytest -q
+if grep -rn "calc_total" --include="*.py" .; then exit 1; fi
+python3 -c "from shop.cart import compute_total; assert compute_total([1.0, 2.0], 0.5) == 4.5"
+'''
+
+[solution]
+script = '''
+python3 - <<'PY'
+from pathlib import Path
+for p in Path(".").rglob("*.py"):
+    p.write_text(p.read_text().replace("calc_total", "compute_total"))
+PY
+'''

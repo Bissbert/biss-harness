@@ -1,0 +1,38 @@
+harness = "bcode"
+prompt = "Explain in 3-5 sentences what limiter.py does and how it decides whether a call is allowed. Do not modify any files."
+timeout_s = 600
+tags = ["python", "explain", "read-only"]
+
+[setup.files]
+"limiter.py" = '''import time
+
+
+class Limiter:
+    def __init__(self, rate: float, capacity: int, clock=time.monotonic):
+        self.rate = rate
+        self.capacity = capacity
+        self.tokens = float(capacity)
+        self.clock = clock
+        self.last = clock()
+
+    def _refill(self) -> None:
+        now = self.clock()
+        self.tokens = min(self.capacity, self.tokens + (now - self.last) * self.rate)
+        self.last = now
+
+    def allow(self, cost: int = 1) -> bool:
+        self._refill()
+        if self.tokens >= cost:
+            self.tokens -= cost
+            return True
+        return False
+'''
+
+[check]
+regex = '(?i)(?=.*(token.?bucket|rate.?limit|throttl))(?=.*(refill|replenish|per second|rate|over time))(?=.*(capacity|burst|maximum|max))'
+shell = "git -c safe.directory='*' diff --quiet && test -z \"$(git -c safe.directory='*' status --porcelain)\""
+
+[solution]
+script = '''
+echo "limiter.py implements a token bucket rate limiter. Tokens refill over time at rate per second up to capacity, and allow() spends cost tokens and returns True only if enough are left."
+'''

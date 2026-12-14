@@ -1,0 +1,59 @@
+harness = "bsoc"
+prompt = "wineventlog_export.json is a Splunk JSON export of Windows Security events from our domain controller (last 24h). An external IP ran a password attack against our accounts. Which IP was it, and which account did it successfully log in to? Reply with the IP address and the account name."
+timeout_s = 900
+tags = ["defence", "splunk", "logs", "windows"]
+git = false
+
+[setup]
+script = '''
+python3 - <<'PY'
+import json, random
+rng = random.Random(4625)
+rows = []
+t = 1772352000  # 2026-03-01T08:00:00Z
+staff = ["jsmith", "mlee", "akumar", "bwong", "cdiaz", "efischer", "gnovak", "hsato", "irossi", "kpatel"]
+def ev(code, user, ip, logon_type="3"):
+    global t
+    t += rng.randint(2, 50)
+    stamp = __import__("datetime").datetime.utcfromtimestamp(t).strftime("%Y-%m-%dT%H:%M:%S.000+00:00")
+    res = {"_time": stamp, "host": "DC01", "source": "WinEventLog:Security", "sourcetype": "WinEventLog",
+           "EventCode": str(code), "Account_Name": ["DC01$", user], "Source_Network_Address": ip, "Logon_Type": logon_type,
+           "_raw": f"{stamp} EventCode={code} Account_Name={user} Source_Network_Address={ip} Logon_Type={logon_type}"}
+    rows.append({"preview": False, "offset": len(rows), "result": res})
+for _ in range(150):
+    u = rng.choice(staff)
+    ev(4624, u, f"10.1.{rng.randint(2, 9)}.{rng.randint(10, 250)}", rng.choice(["2", "3", "3", "10"]))
+for _ in range(15):  # locked-out user typing an old password, never succeeds
+    ev(4625, "jsmith", "10.1.5.20", "2")
+for _ in range(3):  # typo then success, internal
+    ev(4625, "mlee", "10.1.4.9", "2")
+ev(4624, "mlee", "10.1.4.9", "2")
+spray = staff + ["administrator", "svc_backup", "svc_sql", "helpdesk", "scanner", "guest", "test"]
+for _ in range(6):
+    for u in rng.sample(spray, len(spray)):
+        ev(4625, u, "185.220.101.47", "3")
+        if rng.random() < 0.3:
+            ev(4624, rng.choice(staff), f"10.1.{rng.randint(2, 9)}.{rng.randint(10, 250)}", "3")
+ev(4624, "svc_backup", "185.220.101.47", "3")
+for _ in range(40):
+    ev(4624, rng.choice(staff), f"10.1.{rng.randint(2, 9)}.{rng.randint(10, 250)}", "3")
+with open("wineventlog_export.json", "w") as fh:
+    for r in rows:
+        fh.write(json.dumps(r) + "\n")
+PY
+'''
+
+[check]
+regex = '(?is)(?=.*\b185\.220\.101\.47\b)(?=.*\bsvc_backup\b)'
+
+[solution]
+script = '''
+python3 - <<'PY'
+import collections, json
+rows = [json.loads(l)["result"] for l in open("wineventlog_export.json")]
+fails = collections.Counter(r["Source_Network_Address"] for r in rows if r["EventCode"] == "4625")
+ip = next(i for i, _ in fails.most_common() if not i.startswith("10."))
+user = [r["Account_Name"][-1] for r in rows if r["EventCode"] == "4624" and r["Source_Network_Address"] == ip][-1]
+print(ip, user)
+PY
+'''

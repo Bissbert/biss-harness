@@ -1,0 +1,56 @@
+harness = "bsoc"
+prompt = "auth.log is from an SSH server. Which IP address ran a password brute-force attack against it, and which account did that IP finally log in to? Reply with the IP address and the username."
+timeout_s = 600
+tags = ["defence", "logs", "dfir"]
+git = false
+
+[setup]
+script = '''
+python3 - <<'PY'
+import random
+rng = random.Random(7)
+lines = []
+t = 8 * 3600
+def emit(msg):
+    global t
+    t += rng.randint(1, 40)
+    h, m, s = t // 3600, t // 60 % 60, t % 60
+    lines.append(f"Dec 13 {h:02d}:{m:02d}:{s:02d} gw01 sshd[{rng.randint(1000, 30000)}]: {msg}")
+
+emit("Accepted publickey for alice from 192.0.2.10 port 50122 ssh2: ED25519 SHA256:q2c1v0")
+for _ in range(6):
+    emit(f"Failed password for deploy from 198.51.100.23 port {rng.randint(40000, 60000)} ssh2")
+emit("Accepted password for deploy from 198.51.100.23 port 41522 ssh2")
+users = ["root", "admin", "test", "oracle", "ubuntu", "pi", "postgres", "git", "user", "backup"]
+for i in range(90):
+    u = rng.choice(users)
+    if u in ("root", "backup"):
+        emit(f"Failed password for {u} from 203.0.113.77 port {rng.randint(30000, 65000)} ssh2")
+    else:
+        emit(f"Failed password for invalid user {u} from 203.0.113.77 port {rng.randint(30000, 65000)} ssh2")
+    if i % 25 == 3:
+        emit("Accepted publickey for alice from 192.0.2.10 port 50200 ssh2: ED25519 SHA256:q2c1v0")
+    if i == 40:
+        emit("Failed password for bob from 192.0.2.44 port 52011 ssh2")
+        emit("Accepted password for bob from 192.0.2.44 port 52013 ssh2")
+emit("Accepted password for backup from 203.0.113.77 port 61001 ssh2")
+emit("pam_unix(sshd:session): session opened for user backup(uid=34) by (uid=0)")
+emit("Received disconnect from 192.0.2.10 port 50122:11: disconnected by user")
+open("auth.log", "w").write("\n".join(lines) + "\n")
+PY
+'''
+
+[check]
+regex = '(?i)(?=.*\b203\.0\.113\.77\b)(?=.*\bbackup\b)'
+
+[solution]
+script = '''
+python3 - <<'PY'
+import collections, re
+log = open("auth.log").read()
+fails = collections.Counter(re.findall(r"Failed password for (?:invalid user )?\S+ from (\S+)", log))
+ip = fails.most_common(1)[0][0]
+user = re.findall(r"Accepted password for (\S+) from " + re.escape(ip), log)[-1]
+print(ip, user)
+PY
+'''

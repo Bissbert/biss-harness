@@ -1,0 +1,40 @@
+harness = "bforge"
+prompt = """Write one eval task for a harness called "bnotes" whose only tool, add_note, appends a line to notes.txt.
+Save it as evals/tasks/bnotes/add-note.toml inside the working directory, in the task format described in {{repo}}/evals/README.md (read it first).
+The task must: set harness = "bnotes"; ask the harness to add the note "water the plants"; create a notes.txt with one existing line in setup.files; and grade with a shell check that notes.txt contains the line "water the plants".
+Validate the file with: python3 {{repo}}/evals/run.py --validate evals/tasks/bnotes/add-note.toml"""
+timeout_s = 900
+tags = ["forge", "evals"]
+
+[check]
+shell = '''
+python3 "$EVAL_REPO/evals/run.py" --validate evals/tasks/bnotes/add-note.toml
+python3 - <<'PY'
+import tomllib
+t = tomllib.load(open("evals/tasks/bnotes/add-note.toml", "rb"))
+assert t["harness"] == "bnotes", t["harness"]
+assert "water the plants" in t["prompt"], t["prompt"]
+files = t.get("setup", {}).get("files", {})
+assert "notes.txt" in files and files["notes.txt"].strip(), files
+shell = t["check"].get("shell", "")
+assert "notes.txt" in shell and "water the plants" in shell, shell
+print("ok")
+PY
+'''
+
+[solution]
+script = '''
+mkdir -p evals/tasks/bnotes
+cat > evals/tasks/bnotes/add-note.toml <<'T'
+harness = "bnotes"
+prompt = "Add the note 'water the plants'."
+timeout_s = 300
+tags = ["notes"]
+
+[setup.files]
+"notes.txt" = "buy milk\n"
+
+[check]
+shell = "grep -qx 'water the plants' notes.txt"
+T
+'''

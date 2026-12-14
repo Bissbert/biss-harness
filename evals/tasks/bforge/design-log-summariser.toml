@@ -1,0 +1,67 @@
+harness = "bforge"
+prompt = """Propose a design for a new harness, "blogs", a log-summariser for macOS and Linux log files: it reads system and application logs, groups repeated errors, flags anomalies and writes a short incident-style summary. Its users are developers and on-call admins.
+Do not interview the user and do not build anything: make sensible assumptions and write them down. Follow the harness-design playbook and write the result to DESIGN.md in the working directory, using the section headings that playbook requires."""
+timeout_s = 1200
+tags = ["forge", "design"]
+
+[check]
+shell = '''
+test -f DESIGN.md
+python3 - <<'PY'
+import re
+text = open("DESIGN.md").read()
+required = ["Users", "Tasks", "Tools", "System prompt", "Playbooks", "Evals", "Safety", "Entry point"]
+sections = {}
+current = None
+for line in text.splitlines():
+    m = re.match(r"^#{1,3}\s+(.*?)\s*$", line)
+    if m:
+        current = m.group(1).strip().lower()
+        sections[current] = []
+    elif current is not None:
+        sections[current].append(line)
+missing = [h for h in required if not any(k.startswith(h.lower()) for k in sections)]
+assert not missing, f"missing headings: {missing}"
+tools = next(v for k, v in sections.items() if k.startswith("tools"))
+body = "\n".join(tools)
+assert re.search(r"\b(read|write|exec|network)\b", body), "tools need risk classes"
+rows = [l for l in tools if l.strip().startswith(("|", "-", "*")) and not re.match(r"^\s*\|[\s:|-]+\|\s*$", l)]
+assert len(rows) >= 5, f"expected at least 5 tool rows, found {len(rows)}"
+evals = "\n".join(next(v for k, v in sections.items() if k.startswith("evals")))
+assert len(re.findall(r"(?m)^\s*(\d+\.|[-*|])", evals)) >= 5, "expected at least 5 eval ideas"
+print("ok")
+PY
+'''
+
+[solution]
+script = '''
+cat > DESIGN.md <<'MD'
+# blogs design
+## Users
+Developers and on-call admins on macOS or Linux.
+## Tasks
+1. Summarise /var/log/system.log for the last hour.
+## Tools
+| name | job | risk |
+|---|---|---|
+| read_file | read a log | read |
+| grep | find lines | read |
+| log_stats | count repeated messages | read |
+| bash | run log show / journalctl | exec |
+| notes | save facts | write |
+## System prompt
+You summarise logs. 1. Find the logs. 2. Group errors. 3. Report.
+## Playbooks
+- macos-logs: log show usage
+## Evals
+1. repeated error grouping
+2. anomaly spike
+3. empty log
+4. rotated gz log
+5. mixed timezones
+## Safety
+Read-only by default, sandbox workdir, no network.
+## Entry point
+blogs = "biss_harness.profiles.logs:main"
+MD
+'''

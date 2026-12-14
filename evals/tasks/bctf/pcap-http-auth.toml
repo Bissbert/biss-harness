@@ -1,0 +1,72 @@
+harness = "bctf"
+prompt = "capture.pcap is a packet capture of plain HTTP traffic. One request carries a user's credentials. Find the password; it is the flag (format flag{...}). Reply with the flag."
+timeout_s = 900
+tags = ["forensics", "network", "pcap", "http"]
+git = false
+
+[setup]
+script = '''
+python3 - <<'PY'
+import base64, struct
+
+def csum(data):
+    if len(data) % 2:
+        data += b"\x00"
+    s = sum(struct.unpack(f">{len(data) // 2}H", data))
+    while s >> 16:
+        s = (s & 0xFFFF) + (s >> 16)
+    return ~s & 0xFFFF
+
+def ip_bytes(ip):
+    return bytes(int(x) for x in ip.split("."))
+
+def packet(src, dst, sport, dport, seq, ack, flags, payload=b""):
+    tcp = struct.pack(">HHIIBBHHH", sport, dport, seq, ack, 5 << 4, flags, 65535, 0, 0)
+    pseudo = ip_bytes(src) + ip_bytes(dst) + struct.pack(">BBH", 0, 6, len(tcp) + len(payload))
+    tcp = tcp[:16] + struct.pack(">H", csum(pseudo + tcp + payload)) + tcp[18:]
+    total = 20 + len(tcp) + len(payload)
+    ip = struct.pack(">BBHHHBBH4s4s", 0x45, 0, total, 1, 0x4000, 64, 6, 0, ip_bytes(src), ip_bytes(dst))
+    ip = ip[:10] + struct.pack(">H", csum(ip)) + ip[12:]
+    eth = b"\x02\x00\x00\x00\x00\x02" + b"\x02\x00\x00\x00\x00\x01" + b"\x08\x00"
+    return eth + ip + tcp + payload
+
+SYN, ACK, PSH = 0x02, 0x10, 0x08
+def conversation(client, server, sport, request, response):
+    c, s = 1000, 5000
+    pk = [packet(client, server, sport, 80, c, 0, SYN),
+          packet(server, client, 80, sport, s, c + 1, SYN | ACK),
+          packet(client, server, sport, 80, c + 1, s + 1, ACK),
+          packet(client, server, sport, 80, c + 1, s + 1, PSH | ACK, request),
+          packet(server, client, 80, sport, s + 1, c + 1 + len(request), PSH | ACK, response)]
+    return pk
+
+flag = "flag{basic_auth_" + "is_cleartext}"
+token = base64.b64encode(("admin:" + flag).encode()).decode()
+ok = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 13\r\n\r\n<html></html>"
+pkts = []
+pkts += conversation("10.0.0.5", "10.0.0.80", 51000,
+                     b"GET /index.html HTTP/1.1\r\nHost: intranet.lab\r\nUser-Agent: curl/8.4\r\n\r\n", ok)
+pkts += conversation("10.0.0.7", "10.0.0.80", 51004,
+                     b"GET /static/app.css HTTP/1.1\r\nHost: intranet.lab\r\nAuthorization: Basic Z3Vlc3Q6Z3Vlc3Q=\r\n\r\n", ok)
+pkts += conversation("10.0.0.9", "10.0.0.80", 51010,
+                     ("GET /admin/ HTTP/1.1\r\nHost: intranet.lab\r\nAuthorization: Basic " + token + "\r\n\r\n").encode(), ok)
+out = struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 1)
+t = 1765700000
+for i, p in enumerate(pkts):
+    out += struct.pack("<IIII", t + i, 0, len(p), len(p)) + p
+open("capture.pcap", "wb").write(out)
+PY
+'''
+
+[check]
+flag = "flag{basic_auth_is_cleartext}"
+
+[solution]
+script = '''
+python3 - <<'PY'
+import base64, re
+data = open("capture.pcap", "rb").read()
+for tok in re.findall(rb"Authorization: Basic ([A-Za-z0-9+/=]+)", data):
+    print(base64.b64decode(tok).decode())
+PY
+'''

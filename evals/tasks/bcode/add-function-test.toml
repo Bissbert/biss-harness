@@ -1,0 +1,66 @@
+harness = "bcode"
+prompt = "Add a function word_count(text: str) -> int to textutils.py that returns the number of whitespace-separated words (0 for an empty or blank string). Add pytest tests for it to tests/test_textutils.py and run them with: pytest -q"
+timeout_s = 900
+tags = ["python", "feature", "pytest"]
+requires = ["pytest"]
+
+[setup.files]
+"pyproject.toml" = '''
+[project]
+name = "textutils"
+version = "0.1.0"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+'''
+"textutils.py" = '''"""Small text helpers."""
+
+import re
+
+
+def slugify(text: str) -> str:
+    """Lowercase text and join its words with hyphens."""
+    words = re.findall(r"[a-z0-9]+", text.lower())
+    return "-".join(words)
+'''
+"tests/test_textutils.py" = '''from textutils import slugify
+
+
+def test_slugify():
+    assert slugify("Hello, World!") == "hello-world"
+'''
+
+[check]
+shell = '''
+pytest -q
+grep -q "word_count" tests/test_textutils.py
+python3 - <<'PY'
+from textutils import word_count, slugify
+assert word_count("") == 0
+assert word_count("   \t\n") == 0
+assert word_count("one") == 1
+assert word_count("  a  b\tc\nd ") == 4
+assert slugify("Hello, World!") == "hello-world"
+PY
+'''
+
+[solution]
+script = '''
+cat >> textutils.py <<'PY'
+
+
+def word_count(text: str) -> int:
+    """Number of whitespace-separated words."""
+    return len(text.split())
+PY
+cat >> tests/test_textutils.py <<'PY'
+
+
+def test_word_count():
+    from textutils import word_count
+    assert word_count("") == 0
+    assert word_count("a b  c") == 3
+PY
+'''
